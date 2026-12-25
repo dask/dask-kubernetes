@@ -476,7 +476,14 @@ async def retire_workers(
     async with aiohttp.ClientSession() as session:
         url = f"{dashboard_address}/api/v1/retire_workers"
         params = {"n": n_workers}
-        async with session.post(url, json=params) as resp:
+        # The scheduler may need to migrate data before it can respond.
+        seconds = dask.config.get("kubernetes.controller.worker-retirement-timeout")
+        timeout = session.timeout
+        if seconds is not None:
+            timeout = aiohttp.ClientTimeout(
+                total=float(seconds), sock_connect=session.timeout.sock_connect
+            )
+        async with session.post(url, json=params, timeout=timeout) as resp:
             if resp.status <= 300:
                 retired_workers = await resp.json()
                 logger.info("Retired workers %s", retired_workers)

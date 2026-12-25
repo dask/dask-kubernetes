@@ -34,6 +34,8 @@ kubernetes:
 
   # Dask Operator Controller options
   controller:
+    # Total HTTP retirement timeout in seconds. Null uses aiohttp's default.
+    worker-retirement-timeout: null
     worker-allocation:
       batch-size: null
       delay: null

@@ -19,6 +19,7 @@ from typing import (
 )
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import dask.config
 import pytest
 import yaml
@@ -34,6 +35,7 @@ from dask_kubernetes.operator.controller import (
 )
 from dask_kubernetes.operator.controller.controller import (
     handle_scheduler_service_status,
+    retire_workers,
 )
 
 if TYPE_CHECKING:
@@ -917,6 +919,31 @@ async def test_scheduler_service_status_leaves_created_cluster_alone(
         cluster.patch.assert_not_awaited()
     else:
         cluster.patch.assert_awaited_once_with({"status": {"phase": expected_phase}})
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("seconds", [None, 900])
+async def test_retire_workers_http_timeout(monkeypatch, seconds):
+    address = AsyncMock(return_value="http://scheduler:8787")
+    monkeypatch.setattr(
+        "dask_kubernetes.operator.controller.controller.get_scheduler_address", address
+    )
+    session = MagicMock()
+    session.__aenter__.return_value = session
+    session.timeout = aiohttp.ClientTimeout(total=300, sock_connect=30)
+    monkeypatch.setattr(aiohttp, "ClientSession", lambda: session)
+    response = session.post.return_value.__aenter__.return_value
+    response.status = 200
+    response.json = AsyncMock(return_value={"tcp://worker:123": {"name": "worker-1"}})
+
+    with dask.config.set({"kubernetes.controller.worker-retirement-timeout": seconds}):
+        workers = await retire_workers(1, "scheduler", "group", "default", MagicMock())
+
+    assert workers == ["worker-1"]
+    session.post.assert_called_once()
+    timeout = session.post.call_args.kwargs.get("timeout", session.timeout)
+    assert timeout.total == (300 if seconds is None else seconds)
+    assert timeout.sock_connect == 30
 
 
 @pytest.mark.anyio

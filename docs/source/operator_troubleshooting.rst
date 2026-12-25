@@ -17,3 +17,23 @@ To mitigate this Dask has an optional HTTP API which is more decoupled than the 
 support between versions.
 
 See `https://github.com/dask/dask-kubernetes/issues/807 <https://github.com/dask/dask-kubernetes/issues/807>`_
+
+What if the scheduler times out while retiring workers?
+-------------------------------------------------------
+
+The scheduler may need to move data before it can retire workers. If the
+controller times out waiting for the HTTP response, the scheduler may still
+be processing the request. Check the scheduler logs before retrying.
+
+To allow more time, set the total HTTP request timeout in seconds in the
+**operator controller's** Dask configuration. For example, to allow 15 minutes:
+
+.. code-block:: yaml
+
+   kubernetes:
+     controller:
+       worker-retirement-timeout: 900
+
+The default (``null``) uses aiohttp's session timeout. This setting only
+affects the HTTP retirement request and leaves the socket connection timeout
+unchanged.
