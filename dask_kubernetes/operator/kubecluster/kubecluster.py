@@ -772,8 +772,10 @@ class KubeCluster(Cluster):
                 "kind": "DaskAutoscaler",
                 "metadata": {
                     "name": self.name,
-                    "dask.org/cluster-name": self.name,
-                    "dask.org/component": "autoscaler",
+                    "labels": {
+                        "dask.org/cluster-name": self.name,
+                        "dask.org/component": "autoscaler",
+                    },
                 },
                 "spec": {
                     "cluster": self.name,
