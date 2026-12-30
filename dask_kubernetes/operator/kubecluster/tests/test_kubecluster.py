@@ -5,6 +5,7 @@ from distributed.utils import TimeoutError
 from dask_kubernetes.constants import MAX_CLUSTER_NAME_LEN
 from dask_kubernetes.exceptions import SchedulerStartupError, ValidationError
 from dask_kubernetes.operator import KubeCluster, make_cluster_spec
+from dask_kubernetes.operator._objects import DaskAutoscaler
 
 
 def test_kubecluster(kopf_runner, docker_image, namespace):
@@ -177,6 +178,11 @@ def test_adapt(kopf_runner, docker_image, namespace):
             namespace=namespace,
         ) as cluster:
             cluster.adapt(minimum=0, maximum=1)
+            autoscaler = cluster.sync(
+                DaskAutoscaler.get, cluster.name, namespace=namespace
+            )
+            assert autoscaler.labels["dask.org/cluster-name"] == cluster.name
+            assert autoscaler.labels["dask.org/component"] == "autoscaler"
             with Client(cluster) as client:
                 f = client.submit(lambda x: x + 1, 10)
                 assert f.result() == 11
