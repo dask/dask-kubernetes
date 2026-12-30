@@ -2,7 +2,12 @@
 
 set -e
 
-curl -L https://istio.io/downloadIstio | sh -
+installer=$(curl -fsSL --retry 3 https://istio.io/downloadIstio)
+# The installer makes a separate curl request for the release archive.
+if ! sh - <<< "$installer"; then
+    sleep 5
+    sh - <<< "$installer"
+fi
 mv istio-*/bin/istioctl /usr/local/bin/istioctl
 
 pip install -e .
