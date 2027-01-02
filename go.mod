@@ -1,4 +1,4 @@
-module github.com/dask/dask-kubernetes/v2026
+module github.com/dask/dask-kubernetes/v2027
 
 go 1.18
 
